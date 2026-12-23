@@ -36,7 +36,7 @@ struct HomeView: View {
             Spacer(minLength: 0)
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 16 * u) {
+                    HStack(spacing: 16 * u) {
                         ForEach(Array(app.games.enumerated()), id: \.element.id) { i, game in
                             GameTile(game: game, selected: i == app.homeIndex, width: app.tileWidth * u)
                                 .id(i)

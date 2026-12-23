@@ -73,7 +73,7 @@ Workflow: `.github/workflows/build.yml` on `macos-15`.
 - Art: SteamGridDB API v2 (user's own key, entered in Settings).
 - App Store search: iTunes Search API.
 
-## State of the project (latest: v1.3.1)
+## State of the project (latest: v1.4.1)
 
 Done: Home/Library/Settings, touch support with long-press menu, App Store search, SteamGridDB art and picker (manual picks are flagged `artManual` and never overwritten by automatic fetches), external display and dimming, Shortcut guide, scheme finder, My games tab identity fix.
 

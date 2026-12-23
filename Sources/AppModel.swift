@@ -54,6 +54,7 @@ final class AppModel: ObservableObject {
     init() {
         load()
         loadCatalog()
+        Task { await fetchCatalogIcons() }
         if settings.startOnLast,
            let i = games.indices.max(by: { (games[$0].lastPlayed ?? .distantPast) < (games[$1].lastPlayed ?? .distantPast) }),
            games[i].lastPlayed != nil {
@@ -86,25 +87,51 @@ final class AppModel: ObservableObject {
     var filteredCatalog: [CatalogEntry] {
         let q = query.trimmingCharacters(in: .whitespaces)
         if q.isEmpty { return catalog }
-        let local = catalog.filter { $0.name.localizedCaseInsensitiveContains(q) || $0.bundleID.localizedCaseInsensitiveContains(q) }
-        let known = Set(local.map { $0.id })
-        return local + storeResults.filter { !known.contains($0.id) }
+        // App Store results first: they have the real names and icons.
+        let known = Set(storeResults.map { $0.bundleID.lowercased() })
+        let local = catalog.filter {
+            ($0.name.localizedCaseInsensitiveContains(q) || $0.bundleID.localizedCaseInsensitiveContains(q))
+                && !known.contains($0.bundleID.lowercased())
+        }
+        return storeResults + local
     }
 
     private struct StoreResponse: Decodable {
         struct Item: Decodable {
-            let trackName: String
-            let bundleId: String
+            let trackId: Int?
+            let trackName: String?
+            let bundleId: String?
             let artworkUrl512: String?
+            let artworkUrl100: String?
+            let genreIds: [String]?
         }
         let results: [Item]
+    }
+
+    private static var storeCountry: String { (Locale.current.region?.identifier ?? "US").lowercased() }
+
+    /// Keeps apps whose name matches what was typed, games first. The store also returns loosely related apps.
+    private static func relevant(_ items: [StoreResponse.Item], to q: String) -> [StoreResponse.Item] {
+        let words = q.split(separator: " ").map(String.init)
+        func matches(_ item: StoreResponse.Item, all: Bool) -> Bool {
+            let name = item.trackName ?? ""
+            let hit: (String) -> Bool = { name.localizedCaseInsensitiveContains($0) }
+            return all ? words.allSatisfy(hit) : words.contains(where: hit)
+        }
+        func isGame(_ item: StoreResponse.Item) -> Bool { item.genreIds?.contains("6014") == true }
+        var list = items.filter { matches($0, all: true) }
+        if list.isEmpty { list = items.filter { matches($0, all: false) } }
+        // Nothing matches by name (an abbreviation, say), so trust the store and show its games.
+        if list.isEmpty { return items.filter(isGame) }
+        return list.filter(isGame) + list.filter { !isGame($0) }
     }
 
     /// Searches the App Store (iTunes Search API) so any installed game can be added, not only the ones in the scheme list.
     func scheduleStoreSearch() {
         searchTask?.cancel()
+        storeResults = []
         let q = query.trimmingCharacters(in: .whitespaces)
-        guard q.count >= 2 else { storeResults = []; searching = false; storeStatus = ""; return }
+        guard q.count >= 2 else { searching = false; storeStatus = ""; return }
         searching = true
         storeStatus = "Searching the App Store…"
         searchTask = Task {
@@ -114,16 +141,19 @@ final class AppModel: ObservableObject {
             comps.queryItems = [
                 URLQueryItem(name: "term", value: q),
                 URLQueryItem(name: "entity", value: "software"),
-                URLQueryItem(name: "limit", value: "20"),
-                URLQueryItem(name: "country", value: (Locale.current.region?.identifier ?? "US").lowercased()),
+                URLQueryItem(name: "limit", value: "50"),
+                URLQueryItem(name: "country", value: Self.storeCountry),
             ]
             var found: [CatalogEntry] = []
             var status = "Couldn't reach the App Store"
             if let url = comps.url, let (data, _) = try? await URLSession.shared.data(from: url) {
                 if let resp = try? JSONDecoder().decode(StoreResponse.self, from: data) {
-                    found = resp.results.map { item in
-                        CatalogEntry(name: item.trackName, bundleID: item.bundleId, iconURL: item.artworkUrl512,
-                                     schemes: catalog.first { $0.bundleID == item.bundleId }?.schemes ?? [])
+                    found = Self.relevant(resp.results, to: q).compactMap { item in
+                        guard let name = item.trackName, let bundle = item.bundleId else { return nil }
+                        let listed = catalog.first { $0.bundleID.lowercased() == bundle.lowercased() }
+                        return CatalogEntry(name: name, bundleID: bundle,
+                                            iconURL: item.artworkUrl512 ?? item.artworkUrl100,
+                                            schemes: listed?.schemes ?? [], appStoreID: item.trackId)
                     }
                     status = "App Store: \(found.count) result\(found.count == 1 ? "" : "s")"
                 } else {
@@ -132,15 +162,36 @@ final class AppModel: ObservableObject {
             }
             if Task.isCancelled { return }
             storeResults = found
+            libIndex = 0
             storeStatus = status
             searching = false
+        }
+    }
+
+    /// Most entries in the scheme list have no icon, so look them up in the App Store by ID.
+    func fetchCatalogIcons() async {
+        let ids = catalog.filter { $0.iconURL == nil }.compactMap { $0.appStoreID }
+        var icons: [Int: String] = [:]
+        for start in stride(from: 0, to: ids.count, by: 100) {
+            let batch = ids[start..<min(start + 100, ids.count)].map { String($0) }.joined(separator: ",")
+            var comps = URLComponents(string: "https://itunes.apple.com/lookup")!
+            comps.queryItems = [URLQueryItem(name: "id", value: batch),
+                                URLQueryItem(name: "country", value: Self.storeCountry)]
+            guard let url = comps.url, let (data, _) = try? await URLSession.shared.data(from: url),
+                  let resp = try? JSONDecoder().decode(StoreResponse.self, from: data) else { continue }
+            for item in resp.results {
+                if let id = item.trackId, let icon = item.artworkUrl512 ?? item.artworkUrl100 { icons[id] = icon }
+            }
+        }
+        for i in catalog.indices where catalog[i].iconURL == nil {
+            if let id = catalog[i].appStoreID { catalog[i].iconURL = icons[id] }
         }
     }
 
     var libraryCount: Int { libraryMode == .catalog ? filteredCatalog.count : games.count }
 
     func isAdded(_ e: CatalogEntry) -> Bool {
-        games.contains { (!$0.bundleID.isEmpty && $0.bundleID == e.bundleID) || $0.name == e.name }
+        games.contains { (!$0.bundleID.isEmpty && $0.bundleID.lowercased() == e.bundleID.lowercased()) || $0.name == e.name }
     }
 
     var settingRows: [(title: String, value: String, symbol: String)] {
@@ -500,6 +551,7 @@ final class AppModel: ObservableObject {
             try data.write(to: catalogCacheURL, options: .atomic)
             catalog = list
             catalogStatus = "Updated, \(list.count) apps"
+            await fetchCatalogIcons()
         } catch {
             catalogStatus = "Update failed"
         }

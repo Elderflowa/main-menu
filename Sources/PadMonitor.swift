@@ -22,7 +22,10 @@ final class PadMonitor {
 
     private func report() {
         let c = GCController.controllers().first
-        let name = c.map { $0.productCategory.isEmpty ? ($0.vendorName ?? "Controller") : $0.productCategory }
+        let name = c.map { pad -> String in
+            if let vendor = pad.vendorName, !vendor.isEmpty { return vendor }
+            return pad.productCategory.isEmpty ? "Controller" : pad.productCategory
+        }
         let battery = c?.battery.map { Int($0.batteryLevel * 100) }
         onStatus(name, battery)
     }

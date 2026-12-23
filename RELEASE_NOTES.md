@@ -1,6 +1,12 @@
-## Main Menu 1.4.0
+## Main Menu 1.4.1
 
 A controller-first game launcher for iPhone, built for landscape.
+
+### What's new in 1.4.1
+- The top bar shows the controller's own name.
+- My games uses the art you chose for each game as its icon.
+- The Library scrolls with the controller selection.
+- App Store search shows real names and icons, with unrelated apps filtered out. Catalog entries now get their App Store icons.
 
 ### What's new in 1.4.0
 - **Sharp on external displays.** The interface is now drawn at the display's own resolution instead of being stretched from phone size.

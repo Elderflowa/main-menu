@@ -159,11 +159,11 @@ struct ArtGrid: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8 * u), count: EditorModel.artColumns),
                               spacing: 8 * u) {
                         if model.page == .photos {
-                            ForEach(Array(model.assets.enumerated()), id: \.element.localIdentifier) { i, asset in
+                            ForEach(Array(model.assets.enumerated()), id: \.offset) { i, asset in
                                 cell(i) { AssetThumb(asset: asset) }
                             }
                         } else {
-                            ForEach(Array(model.images.enumerated()), id: \.element.url) { i, art in
+                            ForEach(Array(model.images.enumerated()), id: \.offset) { i, art in
                                 cell(i) {
                                     ArtImage(source: art.thumb ?? art.url) { Color.gray.opacity(0.25) }
                                 }
@@ -186,7 +186,6 @@ struct ArtGrid: View {
             .contentShape(Rectangle())
             .overlay(RoundedRectangle(cornerRadius: 10 * u, style: .continuous)
                 .strokeBorder(i == model.artIndex ? app.accent : .clear, lineWidth: 3 * u))
-            .id(i)
             .onTapGesture { model.artIndex = i; model.pick(i) }
     }
 }

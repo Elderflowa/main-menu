@@ -95,8 +95,9 @@ struct CatalogEntry: Identifiable, Hashable {
     var id: String { bundleID.isEmpty ? name : bundleID }
     let name: String
     let bundleID: String
-    let iconURL: String?
+    var iconURL: String?
     let schemes: [String]
+    var appStoreID: Int? = nil
 
     func makeGame() -> Game {
         Game(name: name, genre: "", colorHex: Theme.colorHex(for: name), symbol: "gamecontroller.fill",
@@ -122,6 +123,7 @@ extension CatalogEntry: Decodable {
         name = (str("name") ?? "").trimmingCharacters(in: .whitespaces)
         bundleID = str("bundleID") ?? ""
         iconURL = str("iconURL")
+        appStoreID = Key(stringValue: "appStoreID").flatMap { try? c.decode(Int.self, forKey: $0) }
         var list: [(Int, String)] = []
         for key in c.allKeys where key.stringValue.hasPrefix("uriScheme") {
             guard let v = str(key.stringValue)?.trimmingCharacters(in: .whitespaces), !v.isEmpty else { continue }

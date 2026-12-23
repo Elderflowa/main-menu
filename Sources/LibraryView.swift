@@ -11,12 +11,15 @@ struct LibraryCell: View {
     let chip: String
     let chipOn: Bool
     let selected: Bool
+    var artURL: String? = nil
 
     var body: some View {
         HStack(spacing: 10 * u) {
             ZStack {
                 Color(hex: colorHex)
-                GameIcon(symbol: symbol, iconURL: iconURL, size: 38 * u)
+                ArtImage(source: artURL) {
+                    GameIcon(symbol: symbol, iconURL: iconURL, size: 38 * u)
+                }
             }
             .frame(width: 38 * u, height: 38 * u)
             .clipShape(RoundedRectangle(cornerRadius: 11 * u, style: .continuous))
@@ -73,7 +76,7 @@ struct LibraryView: View {
                 ScrollView(showsIndicators: false) {
                     LazyVGrid(columns: cols, spacing: 8 * u) {
                         if app.libraryMode == .catalog {
-                            ForEach(Array(app.filteredCatalog.enumerated()), id: \.element.id) { i, e in
+                            ForEach(Array(app.filteredCatalog.enumerated()), id: \.offset) { i, e in
                                 let added = app.isAdded(e)
                                 LibraryCell(title: e.name,
                                         subtitle: e.schemes.first ?? "No URL scheme, uses a Shortcut",
@@ -81,15 +84,13 @@ struct LibraryView: View {
                                         colorHex: Theme.colorHex(for: e.name),
                                         chip: added ? "Added" : "Add", chipOn: added,
                                         selected: i == app.libIndex)
-                                    .id("c\(i)")
                                     .onTapGesture { app.libIndex = i; app.activateLibrary() }
                             }
                         } else {
-                            ForEach(Array(app.games.enumerated()), id: \.element.id) { i, g in
+                            ForEach(Array(app.games.enumerated()), id: \.offset) { i, g in
                                 LibraryCell(title: g.name, subtitle: g.methodSummary,
                                         symbol: g.symbol, iconURL: g.iconURL, colorHex: g.colorHex,
-                                        chip: "Edit", chipOn: false, selected: i == app.libIndex)
-                                    .id("m\(i)")
+                                        chip: "Edit", chipOn: false, selected: i == app.libIndex, artURL: g.artURL)
                                     .onTapGesture { app.libIndex = i; app.activateLibrary() }
                                     .contextMenu {
                                         Button { app.edit(g) } label: { Label("Edit", systemImage: "pencil") }
@@ -103,7 +104,7 @@ struct LibraryView: View {
                 }
                 .id(app.libraryMode == .catalog ? "scroll-catalog" : "scroll-mine")
                 .onChange(of: app.libIndex) { _, new in
-                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo((app.libraryMode == .catalog ? "c" : "m") + "\(new)", anchor: .center) }
+                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(new, anchor: .center) }
                 }
             }
         }
