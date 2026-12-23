@@ -61,7 +61,7 @@ iOS does not let a sideloaded app open another app by bundle ID (that needs priv
 Workflow: `.github/workflows/build.yml` on `macos-15`.
 - Triggers: push to `main`, tags `v*`, and `workflow_dispatch` with a `release_version` input.
 - It generates the project with XcodeGen, archives unsigned with `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` overrides, zips to `MainMenu.ipa`, uploads an artifact, and keeps a rolling prerelease named `latest` (`gh release upload --clobber`).
-- A versioned release is made when `release_version` is given (or a tag is pushed), titled "Main Menu <ver>", with `RELEASE_NOTES.md` as the notes.
+- All releases are marked as pre-releases. A versioned release is made when `release_version` is given (or a tag is pushed), titled "Main Menu <ver>", with `RELEASE_NOTES.md` as the notes.
 - Base `MARKETING_VERSION` lives in `project.yml`. Info.plist uses `$(MARKETING_VERSION)` and `$(CURRENT_PROJECT_VERSION)`.
 - In the original session, creating tags or refs directly was blocked by the environment proxy, so releases were cut by dispatching the workflow:
   `gh api repos/Elderflowa/main-menu/actions/workflows/build.yml/dispatches -f ref=main -f 'inputs[release_version]=X.Y.Z'`
