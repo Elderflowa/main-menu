@@ -22,16 +22,21 @@ final class AppModel: ObservableObject {
     @Published var libraryMode: LibraryMode = .catalog
     @Published var libIndex = 0
     @Published var settingsIndex = 0
-    @Published var query = ""
+    @Published var query = "" {
+        didSet {
+            guard query != oldValue else { return }
+            libIndex = 0
+            scheduleStoreSearch()
+        }
+    }
     @Published var catalog: [CatalogEntry] = []
     @Published var catalogStatus = "Bundled list"
-    @Published var editing: EditTarget?
+    @Published var editor: EditorModel?
+    @Published var keyboard: KeyboardModel?
     @Published var toast: Toast?
     @Published var controllerName: String?
     @Published var controllerBattery: Int?
-    @Published var keyAlert = false
     @Published var showGuide = false
-    @Published var keyDraft = ""
     @Published var artStatus = "Run"
     @Published var storeResults: [CatalogEntry] = []
     @Published var searching = false
@@ -154,6 +159,10 @@ final class AppModel: ObservableObject {
     // MARK: Input
 
     func handle(_ input: PadInput) {
+        if let keyboard {
+            keyboardResult(keyboard.handle(input))
+            return
+        }
         if showGuide {
             switch input {
             case .b, .start: showGuide = false
@@ -164,8 +173,8 @@ final class AppModel: ObservableObject {
             }
             return
         }
-        if editing != nil || keyAlert {
-            if input == .b { editing = nil; keyAlert = false }
+        if let editor {
+            editor.handle(input)
             return
         }
         switch input {
@@ -173,6 +182,9 @@ final class AppModel: ObservableObject {
         case .rb: cycleTab(1); return
         case .b, .start:
             tab = .home
+            return
+        case .rt:
+            if tab == .library { searchLibrary() }
             return
         default: break
         }
@@ -201,7 +213,7 @@ final class AppModel: ObservableObject {
         case .a:
             if let g = selectedGame { launch(g) } else { tab = .library }
         case .y:
-            if let g = selectedGame { editing = EditTarget(game: g, isNew: false) }
+            if let g = selectedGame { edit(g) }
         case .x:
             tab = .library
         default: break
@@ -220,7 +232,7 @@ final class AppModel: ObservableObject {
         case .x:
             libraryMode = libraryMode == .catalog ? .mine : .catalog
             libIndex = 0
-        case .y: editing = EditTarget(game: Game(name: ""), isNew: true)
+        case .y: edit(Game(name: ""), isNew: true)
         default: break
         }
     }
@@ -239,7 +251,7 @@ final class AppModel: ObservableObject {
             save()
             Task { await fetchArt() }
         } else if games.indices.contains(libIndex) {
-            editing = EditTarget(game: games[libIndex], isNew: false)
+            edit(games[libIndex])
         }
         tick()
     }
@@ -263,8 +275,8 @@ final class AppModel: ObservableObject {
         case 4: settings.startOnLast.toggle()
         case 5: Task { await refreshCatalog() }
         case 6:
-            keyDraft = settings.sgdbKey
-            keyAlert = true
+            openKeyboard(title: "SteamGridDB API key (steamgriddb.com/profile/preferences/api)",
+                         text: settings.sgdbKey, secure: true) { [weak self] in self?.saveKey($0) }
         case 7: Task { await fetchArt(force: true) }
         case 8: settings.dimOnExternal.toggle()
         default: showGuide = true
@@ -272,10 +284,44 @@ final class AppModel: ObservableObject {
         tick()
     }
 
+    // MARK: Editor and keyboard
+
+    func edit(_ game: Game, isNew: Bool = false) {
+        editor = EditorModel(app: self, game: game, isNew: isNew)
+    }
+
+    func closeEditor() {
+        editor?.closeArt()
+        editor = nil
+        ArtStore.prune(keeping: games)
+    }
+
+    func removeFromEditor(_ game: Game) {
+        delete(game)
+        closeEditor()
+    }
+
+    func openKeyboard(title: String, text: String, secure: Bool = false, onDone: @escaping (String) -> Void) {
+        keyboard = KeyboardModel(title: title, text: text, secure: secure, onDone: onDone)
+    }
+
+    func keyboardResult(_ result: KeyboardModel.Result) {
+        guard let current = keyboard, result != .none else { return }
+        keyboard = nil
+        if result == .done { current.onDone(current.text) }
+    }
+
+    func searchLibrary() {
+        libraryMode = .catalog
+        openKeyboard(title: "Search the App Store", text: query) { [weak self] in self?.query = $0 }
+    }
+
     // MARK: Games
 
     func commit(_ game: Game, isNew: Bool) {
         if isNew {
+            var game = game
+            if game.artURL != nil { game.artManual = true }
             games.append(game)
             homeIndex = games.count - 1
         } else if let i = games.firstIndex(where: { $0.id == game.id }) {
@@ -337,8 +383,8 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func saveKey() {
-        settings.sgdbKey = keyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+    func saveKey(_ key: String) {
+        settings.sgdbKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
         if !settings.sgdbKey.isEmpty { Task { await fetchArt(force: true) } } else { artStatus = "Run" }
     }
 
@@ -368,6 +414,7 @@ final class AppModel: ObservableObject {
         homeIndex = min(homeIndex, games.count)
         libIndex = max(0, min(libIndex, libraryCount - 1))
         save()
+        ArtStore.prune(keeping: games)
     }
 
     func launch(_ game: Game) {

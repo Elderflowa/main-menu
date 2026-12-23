@@ -84,12 +84,6 @@ struct Persisted: Codable {
     var settings: AppSettings
 }
 
-struct EditTarget: Identifiable {
-    let id = UUID()
-    var game: Game
-    var isNew: Bool
-}
-
 struct Toast: Equatable {
     var title: String
     var subtitle: String
@@ -139,4 +133,4 @@ extension CatalogEntry: Decodable {
     }
 }
 
-enum PadInput { case up, down, left, right, a, b, x, y, lb, rb, start }
+enum PadInput { case up, down, left, right, a, b, x, y, lb, rb, lt, rt, start }

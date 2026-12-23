@@ -3,6 +3,7 @@ import GameController
 final class PadMonitor {
     private let onInput: (PadInput) -> Void
     private let onStatus: (String?, Int?) -> Void
+    private var timers: [ObjectIdentifier: Timer] = [:]
 
     init(onInput: @escaping (PadInput) -> Void, onStatus: @escaping (String?, Int?) -> Void) {
         self.onInput = onInput
@@ -26,21 +27,36 @@ final class PadMonitor {
         onStatus(name, battery)
     }
 
-    private func bind(_ button: GCControllerButtonInput, _ input: PadInput) {
+    /// Directions repeat while held, so long lists and the keyboard are quick to cross.
+    private func bind(_ button: GCControllerButtonInput, _ input: PadInput, repeating: Bool = false) {
+        let id = ObjectIdentifier(button)
         button.pressedChangedHandler = { [weak self] _, _, pressed in
-            if pressed { self?.onInput(input) }
+            guard let self else { return }
+            self.timers[id]?.invalidate()
+            self.timers[id] = nil
+            guard pressed else { return }
+            self.onInput(input)
+            guard repeating else { return }
+            self.timers[id] = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self, weak button] _ in
+                guard let self, button?.isPressed == true else { return }
+                self.timers[id] = Timer.scheduledTimer(withTimeInterval: 0.11, repeats: true) { [weak self, weak button] timer in
+                    guard button?.isPressed == true else { timer.invalidate(); return }
+                    self?.onInput(input)
+                }
+            }
         }
     }
 
     private func attach(_ controller: GCController) {
         guard let pad = controller.extendedGamepad else { return }
-        bind(pad.dpad.up, .up); bind(pad.dpad.down, .down)
-        bind(pad.dpad.left, .left); bind(pad.dpad.right, .right)
-        bind(pad.leftThumbstick.up, .up); bind(pad.leftThumbstick.down, .down)
-        bind(pad.leftThumbstick.left, .left); bind(pad.leftThumbstick.right, .right)
+        bind(pad.dpad.up, .up, repeating: true); bind(pad.dpad.down, .down, repeating: true)
+        bind(pad.dpad.left, .left, repeating: true); bind(pad.dpad.right, .right, repeating: true)
+        bind(pad.leftThumbstick.up, .up, repeating: true); bind(pad.leftThumbstick.down, .down, repeating: true)
+        bind(pad.leftThumbstick.left, .left, repeating: true); bind(pad.leftThumbstick.right, .right, repeating: true)
         bind(pad.buttonA, .a); bind(pad.buttonB, .b)
         bind(pad.buttonX, .x); bind(pad.buttonY, .y)
         bind(pad.leftShoulder, .lb); bind(pad.rightShoulder, .rb)
+        bind(pad.leftTrigger, .lt); bind(pad.rightTrigger, .rt)
         bind(pad.buttonMenu, .start)
     }
 }

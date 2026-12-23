@@ -31,8 +31,10 @@ Features: console-style Home (tap launches, long-press menu: Launch/Edit/Remove)
 | `RootView.swift` | Root layout: Rail, TopBar, tab content, HintBar, Shortcut guide overlay, toast, standby view |
 | `HomeView.swift` | Home tile row (`GameTile`, `AddTile`), context menu |
 | `LibraryView.swift` | Library (Catalog / My games) and `SettingsView` |
-| `GameEditor.swift` | Add/edit form, URL scheme finder, art section |
-| `ArtPicker.swift`, `SteamGridDB.swift` | SteamGridDB search and poster selection |
+| `EditorModel.swift`, `GameEditor.swift` | In-app (not a sheet) editor and art pickers, driven by the controller so they work on the external display |
+| `Keyboard.swift` | Controller keyboard, modelled on Padio's. Use `AppModel.openKeyboard` instead of `TextField` |
+| `ArtStore.swift` | Photo art saved in Application Support/art as `local:<name>`; `ArtImage` view |
+| `SteamGridDB.swift` | SteamGridDB API |
 | `Launcher.swift` | Launch logic and the scheme probe |
 | `PadMonitor.swift` | `GCController` input to `PadInput` |
 | `ShortcutGuide.swift` | In-app setup guide for the shared Shortcut |
@@ -40,6 +42,10 @@ Features: console-style Home (tap launches, long-press menu: Launch/Edit/Remove)
 | `Theme.swift` | Colors, accents, symbols |
 
 Resources: `Resources/game_list.json` (scheme dataset), `Resources/Assets.xcassets` (app icon). `assets/` holds the logo SVG and PNG. `RELEASE_NOTES.md` is used as the body of every GitHub release.
+
+## UI sizing
+
+Every point size is multiplied by `@Environment(\.u)` (1 on the phone, display height / 393 on a monitor). Never stretch the UI with `scaleEffect`, and do not use sheets or alerts: they open on the phone, not the monitor.
 
 ## How launching works (important constraints)
 

@@ -11,6 +11,17 @@ extension Color {
     }
 }
 
+/// Size multiplier for the UI: 1 on the phone, larger on an external display, so text and
+/// shapes are drawn at the display's own resolution instead of being stretched.
+private struct UIUnitKey: EnvironmentKey { static let defaultValue: CGFloat = 1 }
+
+extension EnvironmentValues {
+    var u: CGFloat {
+        get { self[UIUnitKey.self] }
+        set { self[UIUnitKey.self] = newValue }
+    }
+}
+
 enum Theme {
     static let bg = Color(hex: "0C0C10")
     static let card = Color(hex: "16161B")

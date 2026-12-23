@@ -1,142 +1,214 @@
 import SwiftUI
+import Photos
+import UIKit
 
+/// Full-screen editor drawn inside the main UI, so it appears on the external display too.
 struct GameEditor: View {
     @EnvironmentObject var app: AppModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var draft: Game
-    @State private var alts: String
-    @State private var testResult: String?
-    private let isNew: Bool
-    @State private var probeResults: [String] = []
-    @State private var probed = false
-
-    init(target: EditTarget) {
-        _draft = State(initialValue: target.game)
-        _alts = State(initialValue: target.game.altSchemes.joined(separator: ", "))
-        isNew = target.isNew
-    }
+    @ObservedObject var model: EditorModel
+    @Environment(\.u) private var u
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Game") {
-                    TextField("Name", text: $draft.name)
-                    TextField("Genre", text: $draft.genre)
+        ZStack {
+            Theme.bg.ignoresSafeArea()
+            VStack(spacing: 6 * u) {
+                HStack {
+                    Text(title).font(.system(size: 17 * u, weight: .medium))
+                    Spacer()
                 }
-                Section("Launch") {
-                    Picker("Method", selection: $draft.method) {
-                        ForEach(LaunchMethod.allCases) { Text($0.label).tag($0) }
+                .frame(height: 30 * u)
+                if model.page == .form {
+                    form
+                } else {
+                    ArtGrid(model: model)
+                }
+                hints
+            }
+            .padding(.horizontal, 24 * u)
+            .padding(.top, 8 * u)
+        }
+    }
+
+    private var title: String {
+        switch model.page {
+        case .form: return model.isNew ? "New game" : "Edit game"
+        case .photos: return "Choose a photo"
+        case .steam: return "Choose art from SteamGridDB"
+        }
+    }
+
+    private var form: some View {
+        HStack(alignment: .top, spacing: 18 * u) {
+            ScrollViewReader { proxy in
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 5 * u) {
+                        ForEach(Array(model.rows.enumerated()), id: \.element) { i, row in
+                            rowView(row, selected: i == model.index)
+                                .id(row)
+                                .onTapGesture { model.index = i; model.activate(row) }
+                        }
                     }
-                    TextField("URL scheme, for example genshin://", text: $draft.uriScheme)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button("Find URL schemes on this phone") {
-                        let found = Launcher.probe()
-                        probeResults = found
-                        probed = true
+                    .padding(2 * u)
+                }
+                .onChange(of: model.index) { _, new in
+                    if model.rows.indices.contains(new) {
+                        proxy.scrollTo(model.rows[new], anchor: .center)
                     }
-                    if probed {
-                        if probeResults.isEmpty {
-                            Text("No known scheme answered. The app may not have a public one, or it is not in the guess list.")
-                                .font(.footnote).foregroundStyle(.secondary)
+                }
+                .onAppear {
+                    if model.rows.indices.contains(model.index) {
+                        proxy.scrollTo(model.rows[model.index], anchor: .center)
+                    }
+                }
+            }
+            VStack(spacing: 8 * u) {
+                preview
+                if let status = model.status {
+                    Text(status)
+                        .font(.system(size: 11 * u))
+                        .foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(width: 150 * u)
+        }
+    }
+
+    private var preview: some View {
+        ZStack {
+            Color(hex: model.draft.colorHex)
+            ArtImage(source: model.draft.artURL) {
+                Image(systemName: model.draft.symbol).font(.system(size: 44 * u))
+            }
+        }
+        .frame(width: 130 * u, height: 182 * u)
+        .clipShape(RoundedRectangle(cornerRadius: 18 * u, style: .continuous))
+    }
+
+    private func rowView(_ row: EditorModel.Row, selected: Bool) -> some View {
+        HStack(spacing: 10 * u) {
+            Text(model.title(row))
+                .font(.system(size: 13 * u, weight: .medium))
+                .foregroundStyle(row == .remove ? Color(hex: "E06B6B") : .white)
+            Spacer(minLength: 8 * u)
+            if row == .color {
+                Circle().fill(Color(hex: model.draft.colorHex)).frame(width: 16 * u, height: 16 * u)
+            } else if row == .symbol {
+                Image(systemName: model.draft.symbol).font(.system(size: 14 * u))
+            } else {
+                Text(model.value(row))
+                    .font(.system(size: 12 * u))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+        .padding(.horizontal, 12 * u)
+        .frame(height: 32 * u)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 10 * u, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10 * u, style: .continuous)
+            .strokeBorder(selected ? app.accent : .clear, lineWidth: 2 * u))
+        .contentShape(Rectangle())
+    }
+
+    private var hints: some View {
+        HStack(spacing: 16 * u) {
+            Spacer()
+            switch model.page {
+            case .form:
+                HintItem(badge: "A", text: "Select")
+                HintItem(badge: "☰", text: "Save")
+                HintItem(badge: "B", text: "Cancel")
+            case .photos:
+                HintItem(badge: "A", text: "Use photo")
+                HintItem(badge: "B", text: "Back")
+            case .steam:
+                HintItem(badge: "A", text: "Use art")
+                HintItem(badge: "X", text: "Search")
+                HintItem(badge: "LB", text: "Previous title")
+                HintItem(badge: "RB", text: "Next title")
+                HintItem(badge: "B", text: "Back")
+            }
+        }
+        .font(.system(size: 12 * u))
+        .foregroundStyle(Theme.muted)
+        .frame(height: 34 * u)
+    }
+}
+
+struct ArtGrid: View {
+    @EnvironmentObject var app: AppModel
+    @ObservedObject var model: EditorModel
+    @Environment(\.u) private var u
+
+    var body: some View {
+        VStack(spacing: 6 * u) {
+            if model.page == .steam, model.matches.indices.contains(model.matchIndex) {
+                Text("\(model.matches[model.matchIndex].name)  (\(model.matchIndex + 1) of \(model.matches.count))")
+                    .font(.system(size: 12 * u))
+                    .foregroundStyle(Theme.muted)
+            }
+            if model.loading { ProgressView() }
+            if !model.message.isEmpty {
+                Text(model.message).font(.system(size: 13 * u)).foregroundStyle(Theme.muted)
+            }
+            ScrollViewReader { proxy in
+                ScrollView(showsIndicators: false) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8 * u), count: EditorModel.artColumns),
+                              spacing: 8 * u) {
+                        if model.page == .photos {
+                            ForEach(Array(model.assets.enumerated()), id: \.element.localIdentifier) { i, asset in
+                                cell(i) { AssetThumb(asset: asset) }
+                            }
                         } else {
-                            Text("Tap one to use it, then Test launch. Several can match other apps, so test each.")
-                                .font(.footnote).foregroundStyle(.secondary)
-                            ForEach(probeResults, id: \.self) { s in
-                                Button(s) { draft.uriScheme = s; draft.method = .urlScheme }
-                            }
-                        }
-                    }
-                    TextField("Alternative schemes, comma separated", text: $alts)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("App name for the Shortcut", text: $draft.shortcutName)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button("Set up the Main Menu Launch Shortcut") {
-                        if let url = URL(string: "shortcuts://create-shortcut") { UIApplication.shared.open(url) }
-                    }
-                    Text("Games without a URL scheme open through one Shortcut named Main Menu Launch, made once for all games. Add the action Open App, set its app to the Shortcut Input variable, and name the Shortcut exactly Main Menu Launch. The app name above must match the name under the game's icon on your Home Screen.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    TextField("Bundle ID (reference only)", text: $draft.bundleID)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button("Test launch") {
-                        var g = draft
-                        g.altSchemes = parsedAlts
-                        Task {
-                            let via = await Launcher.launch(g)
-                            testResult = via.map { "Opened via \($0)" } ?? "Nothing opened. Check the scheme or Shortcut name."
-                        }
-                    }
-                    if let r = testResult { Text(r).font(.footnote).foregroundStyle(.secondary) }
-                }
-                Section("Look") {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(Theme.swatches, id: \.self) { hex in
-                                Circle().fill(Color(hex: hex)).frame(width: 30, height: 30)
-                                    .overlay(Circle().strokeBorder(.white, lineWidth: draft.colorHex == hex ? 3 : 0))
-                                    .onTapGesture { draft.colorHex = hex }
-                            }
-                        }
-                    }
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 14) {
-                            ForEach(Theme.symbols, id: \.self) { s in
-                                Image(systemName: s).font(.system(size: 20))
-                                    .frame(width: 36, height: 36)
-                                    .background(draft.symbol == s ? Color.white.opacity(0.15) : .clear, in: Circle())
-                                    .onTapGesture { draft.symbol = s }
-                            }
-                        }
-                    }
-                }
-                Section("Art") {
-                    if app.settings.sgdbKey.isEmpty {
-                        Text("Add a SteamGridDB key in Settings to pick game art.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    } else {
-                        NavigationLink {
-                            ArtPicker(selected: $draft.artURL, term: draft.name)
-                        } label: {
-                            HStack {
-                                Text("Choose game art")
-                                Spacer()
-                                if let s = draft.artURL, let url = URL(string: s) {
-                                    AsyncImage(url: url) { phase in
-                                        if let image = phase.image { image.resizable().scaledToFill() } else { Color.gray.opacity(0.3) }
-                                    }
-                                    .frame(width: 30, height: 42)
-                                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                            ForEach(Array(model.images.enumerated()), id: \.element.url) { i, art in
+                                cell(i) {
+                                    ArtImage(source: art.thumb ?? art.url) { Color.gray.opacity(0.25) }
                                 }
                             }
                         }
                     }
+                    .padding(3 * u)
                 }
-                if !isNew {
-                    Section {
-                        Button("Remove from Main Menu", role: .destructive) {
-                            app.delete(draft)
-                            dismiss()
-                        }
-                    }
-                }
-            }
-            .navigationTitle(isNew ? "New game" : "Edit game")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        draft.altSchemes = parsedAlts
-                        if draft.colorHex.isEmpty { draft.colorHex = Theme.colorHex(for: draft.name) }
-                        app.commit(draft, isNew: isNew)
-                        dismiss()
-                    }
-                    .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
+                .onChange(of: model.artIndex) { _, new in proxy.scrollTo(new, anchor: .center) }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var parsedAlts: [String] {
-        alts.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    private func cell<Content: View>(_ i: Int, @ViewBuilder content: () -> Content) -> some View {
+        Color.clear
+            .frame(height: 140 * u)
+            .overlay(content())
+            .clipShape(RoundedRectangle(cornerRadius: 10 * u, style: .continuous))
+            .contentShape(Rectangle())
+            .overlay(RoundedRectangle(cornerRadius: 10 * u, style: .continuous)
+                .strokeBorder(i == model.artIndex ? app.accent : .clear, lineWidth: 3 * u))
+            .id(i)
+            .onTapGesture { model.artIndex = i; model.pick(i) }
+    }
+}
+
+struct AssetThumb: View {
+    let asset: PHAsset
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            Color.gray.opacity(0.25)
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            }
+        }
+        .onAppear {
+            let options = PHImageRequestOptions()
+            options.isNetworkAccessAllowed = true
+            PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: 420, height: 420),
+                                                  contentMode: .aspectFill, options: options) { result, _ in
+                if let result { DispatchQueue.main.async { image = result } }
+            }
+        }
     }
 }

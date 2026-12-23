@@ -1,6 +1,12 @@
-## Main Menu 1.3.1
+## Main Menu 1.4.0
 
 A controller-first game launcher for iPhone, built for landscape.
+
+### What's new in 1.4.0
+- **Sharp on external displays.** The interface is now drawn at the display's own resolution instead of being stretched from phone size.
+- **Editing happens on the display.** The game editor and art pickers are part of the app screen and work with the controller.
+- **Built-in controller keyboard** for names, URL schemes, App Store search and the SteamGridDB key.
+- **Art from your photos.** Pick any picture in your library as a game's poster. SteamGridDB still works too. The first time, allow photo access on the iPhone.
 
 ### What's new in 1.3.1
 - Home tiles no longer slide under the sidebar, and the small caption under the game title is gone.

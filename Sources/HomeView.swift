@@ -28,6 +28,7 @@ struct GameIcon: View {
 }
 
 struct HomeView: View {
+    @Environment(\.u) private var u
     @EnvironmentObject var app: AppModel
 
     var body: some View {
@@ -35,42 +36,43 @@ struct HomeView: View {
             Spacer(minLength: 0)
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 16) {
+                    LazyHStack(spacing: 16 * u) {
                         ForEach(Array(app.games.enumerated()), id: \.element.id) { i, game in
-                            GameTile(game: game, selected: i == app.homeIndex, width: app.tileWidth)
+                            GameTile(game: game, selected: i == app.homeIndex, width: app.tileWidth * u)
                                 .id(i)
                                 .onTapGesture { app.homeIndex = i; app.launch(game) }
                                 .contextMenu {
                                     Button { app.launch(game) } label: { Label("Launch", systemImage: "play.fill") }
-                                    Button { app.editing = EditTarget(game: game, isNew: false) } label: { Label("Edit", systemImage: "pencil") }
+                                    Button { app.edit(game) } label: { Label("Edit", systemImage: "pencil") }
                                     Button(role: .destructive) { app.delete(game) } label: { Label("Remove", systemImage: "trash") }
                                 }
                         }
-                        AddTile(selected: app.homeIndex == app.games.count, width: app.tileWidth)
+                        AddTile(selected: app.homeIndex == app.games.count, width: app.tileWidth * u)
                             .id(app.games.count)
                             .onTapGesture { app.tab = .library }
                     }
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 22)
+                    .padding(.horizontal, 24 * u)
+                    .padding(.vertical, 22 * u)
                 }
                 .onChange(of: app.homeIndex) { _, new in
                     withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(new, anchor: .center) }
                 }
             }
-            .frame(height: app.tileWidth * 1.4 + 40)
-            VStack(spacing: 4) {
+            .frame(height: (app.tileWidth * 1.4 + 40) * u)
+            VStack(spacing: 4 * u) {
                 Text(app.selectedGame?.name ?? "Add a game")
-                    .font(.system(size: 22, weight: .medium))
+                    .font(.system(size: 22 * u, weight: .medium))
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity)
-            .padding(.top, 6)
+            .padding(.top, 6 * u)
             Spacer(minLength: 0)
         }
     }
 }
 
 struct GameTile: View {
+    @Environment(\.u) private var u
     @EnvironmentObject var app: AppModel
     let game: Game
     let selected: Bool
@@ -79,50 +81,45 @@ struct GameTile: View {
     var body: some View {
         ZStack {
             Color(hex: game.colorHex)
-            if let s = game.artURL, let url = URL(string: s) {
-                AsyncImage(url: url) { phase in
-                    if let img = phase.image { img.resizable().scaledToFill() } else { fallback }
-                }
-            } else {
-                fallback
-            }
+            ArtImage(source: game.artURL) { fallback }
         }
         .foregroundStyle(.white)
         .frame(width: width, height: width * 1.4)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(selected ? app.accent : .clear, lineWidth: 3))
+        .clipShape(RoundedRectangle(cornerRadius: 20 * u, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20 * u, style: .continuous)
+            .strokeBorder(selected ? app.accent : .clear, lineWidth: 3 * u))
         .scaleEffect(selected ? 1.07 : 1)
         .animation(.easeOut(duration: 0.12), value: selected)
     }
 
     private var fallback: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 8 * u) {
             GameIcon(symbol: game.symbol, iconURL: game.iconURL, size: width * 0.55)
             Text(game.name)
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: 12 * u, weight: .medium))
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
-                .padding(.horizontal, 6)
+                .padding(.horizontal, 6 * u)
         }
     }
 }
 
 struct AddTile: View {
+    @Environment(\.u) private var u
     @EnvironmentObject var app: AppModel
     let selected: Bool
     let width: CGFloat
 
     var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "plus").font(.system(size: 28))
-            Text("Add game").font(.system(size: 12))
+        VStack(spacing: 8 * u) {
+            Image(systemName: "plus").font(.system(size: 28 * u))
+            Text("Add game").font(.system(size: 12 * u))
         }
         .foregroundStyle(Theme.muted)
         .frame(width: width, height: width * 1.4)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(selected ? app.accent : .clear, lineWidth: 3))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20 * u, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20 * u, style: .continuous)
+            .strokeBorder(selected ? app.accent : .clear, lineWidth: 3 * u))
         .scaleEffect(selected ? 1.07 : 1)
         .animation(.easeOut(duration: 0.12), value: selected)
     }

@@ -8,6 +8,7 @@ final class ExternalSceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
         let model = AppModel.shared
+        windowScene.screen.overscanCompensation = .none
         let window = UIWindow(windowScene: windowScene)
         window.rootViewController = UIHostingController(rootView: ExternalRoot().environmentObject(model))
         window.isHidden = false
@@ -21,15 +22,13 @@ final class ExternalSceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-/// Lays the UI out on the design height (393 pt) and scales it up to fill the display.
+/// Sizes the UI for the display's height (393 pt is the design height) without stretching it.
 struct ExternalRoot: View {
     var body: some View {
         GeometryReader { geo in
-            let scale = geo.size.height / 393
             MainContent()
-                .frame(width: geo.size.width / scale, height: 393)
-                .scaleEffect(scale, anchor: .topLeading)
-                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                .environment(\.u, max(geo.size.height, 1) / 393)
+                .frame(width: geo.size.width, height: geo.size.height)
         }
         .background(Theme.bg)
         .ignoresSafeArea()

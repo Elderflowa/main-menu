@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct LibraryCell: View {
+    @Environment(\.u) private var u
     @EnvironmentObject var app: AppModel
     let title: String
     let subtitle: String
@@ -12,61 +13,65 @@ struct LibraryCell: View {
     let selected: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 10 * u) {
             ZStack {
                 Color(hex: colorHex)
-                GameIcon(symbol: symbol, iconURL: iconURL, size: 38)
+                GameIcon(symbol: symbol, iconURL: iconURL, size: 38 * u)
             }
-            .frame(width: 38, height: 38)
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                Text(subtitle).font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1)
+            .frame(width: 38 * u, height: 38 * u)
+            .clipShape(RoundedRectangle(cornerRadius: 11 * u, style: .continuous))
+            VStack(alignment: .leading, spacing: 1 * u) {
+                Text(title).font(.system(size: 13 * u, weight: .medium)).lineLimit(1)
+                Text(subtitle).font(.system(size: 11 * u)).foregroundStyle(Theme.muted).lineLimit(1)
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: 4 * u)
             Text(chip)
-                .font(.system(size: 11))
-                .padding(.horizontal, 10).padding(.vertical, 4)
+                .font(.system(size: 11 * u))
+                .padding(.horizontal, 10 * u).padding(.vertical, 4 * u)
                 .foregroundStyle(chipOn ? Color(hex: "8FE0A8") : Color(hex: "C6C6D0"))
                 .background(chipOn ? Color(hex: "16301F") : Theme.chip, in: Capsule())
         }
-        .padding(10)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .strokeBorder(selected ? app.accent : .clear, lineWidth: 2))
+        .padding(10 * u)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16 * u, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16 * u, style: .continuous)
+            .strokeBorder(selected ? app.accent : .clear, lineWidth: 2 * u))
     }
 }
 
 struct LibraryView: View {
+    @Environment(\.u) private var u
     @EnvironmentObject var app: AppModel
-    private let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: AppModel.columns)
+    private var cols: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 8 * u), count: AppModel.columns) }
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
+        VStack(spacing: 8 * u) {
+            HStack(spacing: 8 * u) {
                 modeChip("Catalog", .catalog)
                 modeChip("My games", .mine)
                 if app.libraryMode == .catalog && !app.storeStatus.isEmpty {
-                    Text(app.storeStatus).font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1)
+                    Text(app.storeStatus).font(.system(size: 11 * u)).foregroundStyle(Theme.muted).lineLimit(1)
                 }
                 Spacer()
                 if app.libraryMode == .catalog {
-                    HStack(spacing: 6) {
-                        Image(systemName: "magnifyingglass")
-                        TextField(app.searching ? "Searching the App Store…" : "Search the App Store", text: $app.query)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                    Button { app.searchLibrary() } label: {
+                        HStack(spacing: 6 * u) {
+                            Image(systemName: "magnifyingglass")
+                            Text(app.query.isEmpty ? "Search the App Store" : app.query).lineLimit(1)
+                            Spacer(minLength: 4 * u)
+                            ButtonBadge(label: "RT")
+                        }
+                        .font(.system(size: 13 * u))
+                        .foregroundStyle(Theme.muted)
+                        .padding(.horizontal, 10 * u).padding(.vertical, 6 * u)
+                        .frame(width: 220 * u)
+                        .background(Theme.card, in: Capsule())
                     }
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .frame(width: 220)
-                    .background(Theme.card, in: Capsule())
+                    .buttonStyle(.plain)
                 }
             }
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {
-                    LazyVGrid(columns: cols, spacing: 8) {
+                    LazyVGrid(columns: cols, spacing: 8 * u) {
                         if app.libraryMode == .catalog {
                             ForEach(Array(app.filteredCatalog.enumerated()), id: \.element.id) { i, e in
                                 let added = app.isAdded(e)
@@ -87,13 +92,13 @@ struct LibraryView: View {
                                     .id("m\(i)")
                                     .onTapGesture { app.libIndex = i; app.activateLibrary() }
                                     .contextMenu {
-                                        Button { app.editing = EditTarget(game: g, isNew: false) } label: { Label("Edit", systemImage: "pencil") }
+                                        Button { app.edit(g) } label: { Label("Edit", systemImage: "pencil") }
                                         Button(role: .destructive) { app.delete(g) } label: { Label("Remove", systemImage: "trash") }
                                     }
                             }
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 4 * u)
                     .id(app.libraryMode == .catalog ? "grid-catalog" : "grid-mine")
                 }
                 .id(app.libraryMode == .catalog ? "scroll-catalog" : "scroll-mine")
@@ -102,11 +107,7 @@ struct LibraryView: View {
                 }
             }
         }
-        .onChange(of: app.query) { _, _ in
-            app.libIndex = 0
-            app.scheduleStoreSearch()
-        }
-        .padding(.bottom, 4)
+        .padding(.bottom, 4 * u)
     }
 
     private func modeChip(_ title: String, _ mode: AppModel.LibraryMode) -> some View {
@@ -116,9 +117,9 @@ struct LibraryView: View {
             app.libIndex = 0
         } label: {
             Text(title)
-                .font(.system(size: 13, weight: on ? .medium : .regular))
+                .font(.system(size: 13 * u, weight: on ? .medium : .regular))
                 .foregroundStyle(on ? .white : Theme.muted)
-                .padding(.horizontal, 14).padding(.vertical, 6)
+                .padding(.horizontal, 14 * u).padding(.vertical, 6 * u)
                 .background(on ? Color.white.opacity(0.1) : .clear, in: Capsule())
         }
         .buttonStyle(.plain)
@@ -126,39 +127,40 @@ struct LibraryView: View {
 }
 
 struct SettingsView: View {
+    @Environment(\.u) private var u
     @EnvironmentObject var app: AppModel
-    private let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: 2)
+    private var cols: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 8 * u), count: 2) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            LazyVGrid(columns: cols, spacing: 8) {
+        VStack(alignment: .leading, spacing: 8 * u) {
+            LazyVGrid(columns: cols, spacing: 8 * u) {
                 ForEach(Array(app.settingRows.enumerated()), id: \.offset) { i, row in
-                    HStack(spacing: 10) {
+                    HStack(spacing: 10 * u) {
                         Image(systemName: row.symbol)
-                            .font(.system(size: 20))
+                            .font(.system(size: 20 * u))
                             .foregroundStyle(Theme.muted)
-                            .frame(width: 26)
-                        Text(row.title).font(.system(size: 14))
-                        Spacer(minLength: 4)
+                            .frame(width: 26 * u)
+                        Text(row.title).font(.system(size: 14 * u))
+                        Spacer(minLength: 4 * u)
                         Text(row.value)
-                            .font(.system(size: 11))
+                            .font(.system(size: 11 * u))
                             .foregroundStyle(Color(hex: "C6C6D0"))
-                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .padding(.horizontal, 10 * u).padding(.vertical, 4 * u)
                             .background(Theme.chip, in: Capsule())
                     }
-                    .padding(10)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(i == app.settingsIndex ? app.accent : .clear, lineWidth: 2))
+                    .padding(10 * u)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16 * u, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16 * u, style: .continuous)
+                        .strokeBorder(i == app.settingsIndex ? app.accent : .clear, lineWidth: 2 * u))
                     .onTapGesture { app.settingsIndex = i; app.changeSetting(1) }
                 }
             }
             Text("Scheme data: Semmelstulle/ios-uri-schemes (CC BY 4.0). Game art: SteamGridDB.")
-                .font(.system(size: 11))
+                .font(.system(size: 11 * u))
                 .foregroundStyle(Theme.muted)
-                .padding(.top, 4)
+                .padding(.top, 4 * u)
             Spacer()
         }
-        .padding(.bottom, 4)
+        .padding(.bottom, 4 * u)
     }
 }

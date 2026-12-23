@@ -21,14 +21,19 @@ A controller-first game launcher for iPhone, built for landscape. Add your games
 | A | Launch | Add, remove or edit | Change |
 | X | Open Library | Switch Catalog and My games | |
 | Y | Edit game | New custom game | |
+| RT | | Search the App Store | |
 | B or Menu | | Back to Home | Back to Home |
 | LB and RB | Switch tab | Switch tab | Switch tab |
 
-Touch works everywhere too. Text fields in the editor and the catalog search need the on-screen keyboard.
+Touch works everywhere too. Text fields use the built-in controller keyboard.
 
 ## Game art
 
 Main Menu can fetch poster art for your games from [SteamGridDB](https://www.steamgriddb.com). Create a free API key at steamgriddb.com/profile/preferences/api, then open Settings, choose "SteamGridDB key" and paste it. Art is looked up by game name, shown on the Home tiles, and fetched again whenever you add a game. "Fetch game art" in Settings re-runs the lookup. The key and the image links stay on your device and are never part of this repository.
+
+## Custom art and the keyboard
+
+In a game's editor, "Art from Photos" uses a picture from your library as its poster. The picture is copied into the app, so no SteamGridDB key is needed for it. Every text field opens a controller keyboard: A types, X deletes, Y is space, LT is shift, B cancels and Menu finishes. Press RT in the Library to search the App Store.
 
 ## Shortcut setup guide
 
