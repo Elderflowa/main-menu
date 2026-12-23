@@ -10,7 +10,7 @@ A controller-first game launcher for iPhone, built for landscape. Add your games
 - Full controller navigation through the `GameController` framework
 - Library browser with a searchable catalog of URL schemes, plus custom games
 - Per-game launch method: URL scheme, Shortcut, or both with automatic fallback
-- Settings for accent color, tile size, launch stats, haptics and start-on-last-played
+- Settings for accent color, tile size, recently played order, haptics and start-on-last-played
 - Everything stored on the device, nothing leaves it except the optional scheme list refresh
 
 ## Controls
@@ -21,7 +21,8 @@ A controller-first game launcher for iPhone, built for landscape. Add your games
 | A | Launch | Add, remove or edit | Change |
 | X | Open Library | Switch Catalog and My games | |
 | Y | Edit game | New custom game | |
-| RT | | Search the App Store | |
+| RT | Move game right | Search the App Store | |
+| LT | Move game left | | |
 | B or Menu | | Back to Home | Back to Home |
 | LB and RB | Switch tab | Switch tab | Switch tab |
 

@@ -5,10 +5,10 @@ import UIKit
 /// State and controller handling for the in-app game editor and its art pickers.
 @MainActor
 final class EditorModel: ObservableObject {
-    enum Page { case form, photos, steam }
+    enum Page { case menu, art, launch, photos, steam }
     enum Row: Hashable {
         case name, genre, method, scheme, probe, found(String), alts, shortcut, guide, bundle, test
-        case color, symbol, photos, steam, clearArt, save, cancel, remove
+        case artMenu, launchMenu, color, symbol, photos, steam, clearArt, save, done, cancel, remove
     }
 
     static let artColumns = 5
@@ -16,7 +16,7 @@ final class EditorModel: ObservableObject {
     @Published var draft: Game
     @Published var alts: String
     @Published var index = 0
-    @Published var page: Page = .form
+    @Published var page: Page = .menu
     @Published var status: String?
     @Published var probeResults: [String] = []
     @Published var confirmRemove = false
@@ -32,6 +32,9 @@ final class EditorModel: ObservableObject {
     private var artTask: Task<Void, Never>?
 
     let isNew: Bool
+    private let original: Game
+    private let originalAlts: String
+    private var menuIndex = 0
     private unowned let app: AppModel
 
     init(app: AppModel, game: Game, isNew: Bool) {
@@ -39,21 +42,33 @@ final class EditorModel: ObservableObject {
         self.draft = game
         self.alts = game.altSchemes.joined(separator: ", ")
         self.isNew = isNew
+        self.original = game
+        self.originalAlts = game.altSchemes.joined(separator: ", ")
     }
 
+    var isList: Bool { page == .menu || page == .art || page == .launch }
+
     var rows: [Row] {
-        var r: [Row] = [.name, .genre, .method, .scheme, .probe]
-        r += probeResults.map { Row.found($0) }
-        r += [.alts, .shortcut, .guide, .bundle, .test, .color, .symbol, .photos, .steam]
-        if draft.artURL != nil { r.append(.clearArt) }
-        r += [.save, .cancel]
-        if !isNew { r.append(.remove) }
-        return r
+        switch page {
+        case .menu:
+            return isNew ? [.name, .artMenu, .launchMenu, .save, .cancel]
+                         : [.artMenu, .name, .launchMenu, .done, .remove]
+        case .art:
+            var r: [Row] = [.photos, .steam]
+            if draft.artURL != nil { r.append(.clearArt) }
+            return r + [.color, .symbol]
+        case .launch:
+            var r: [Row] = [.method, .scheme, .probe]
+            r += probeResults.map { Row.found($0) }
+            return r + [.shortcut, .test, .guide, .alts, .bundle, .genre]
+        case .photos, .steam:
+            return []
+        }
     }
 
     func title(_ row: Row) -> String {
         switch row {
-        case .name: return "Name"
+        case .name: return isNew ? "Name" : "Rename"
         case .genre: return "Genre"
         case .method: return "Launch method"
         case .scheme: return "URL scheme"
@@ -69,7 +84,10 @@ final class EditorModel: ObservableObject {
         case .photos: return "Art from Photos"
         case .steam: return "Art from SteamGridDB"
         case .clearArt: return "Use automatic art"
+        case .artMenu: return "Change art"
+        case .launchMenu: return "Launch settings"
         case .save: return "Save"
+        case .done: return "Done"
         case .cancel: return "Cancel"
         case .remove: return confirmRemove ? "Press again to remove" : "Remove from Main Menu"
         }
@@ -84,6 +102,7 @@ final class EditorModel: ObservableObject {
         case .alts: return alts
         case .shortcut: return draft.shortcutName
         case .bundle: return draft.bundleID
+        case .launchMenu: return draft.methodSummary
         case .steam: return app.settings.sgdbKey.isEmpty ? "Needs a key, see Settings" : ""
         default: return ""
         }
@@ -92,13 +111,10 @@ final class EditorModel: ObservableObject {
     // MARK: Input
 
     func handle(_ input: PadInput) {
-        switch page {
-        case .form: formInput(input)
-        case .photos, .steam: artInput(input)
-        }
+        if isList { listInput(input) } else { artInput(input) }
     }
 
-    private func formInput(_ input: PadInput) {
+    private func listInput(_ input: PadInput) {
         let all = rows
         let row = all[min(index, all.count - 1)]
         switch input {
@@ -107,10 +123,31 @@ final class EditorModel: ObservableObject {
         case .left: step(row, -1)
         case .right: step(row, 1)
         case .a: activate(row)
-        case .b: app.closeEditor()
+        case .b: back()
         case .start: save()
         default: break
         }
+    }
+
+    /// One level up. Leaving the menu keeps changes to a saved game and discards a new one.
+    func back() {
+        switch page {
+        case .menu:
+            if isNew { app.closeEditor() } else { save() }
+        case .art, .launch:
+            page = .menu
+            index = menuIndex
+            status = nil
+        case .photos, .steam:
+            closeArt()
+        }
+    }
+
+    private func enter(_ sub: Page) {
+        menuIndex = index
+        page = sub
+        index = 0
+        status = nil
     }
 
     private func step(_ row: Row, _ d: Int) {
@@ -129,6 +166,9 @@ final class EditorModel: ObservableObject {
     func activate(_ row: Row) {
         if row != .remove { confirmRemove = false }
         switch row {
+        case .artMenu: enter(.art)
+        case .launchMenu: enter(.launch)
+        case .done: save()
         case .name: type("Name", draft.name) { $0.draft.name = $1 }
         case .genre: type("Genre", draft.genre) { $0.draft.genre = $1 }
         case .method, .color, .symbol: step(row, 1)
@@ -181,6 +221,11 @@ final class EditorModel: ObservableObject {
             status = "Give the game a name first."
             return
         }
+        // Nothing changed: don't overwrite art that may have been fetched meanwhile.
+        if !isNew && draft == original && alts == originalAlts {
+            app.closeEditor()
+            return
+        }
         var g = draft
         g.altSchemes = parsedAlts
         if g.colorHex.isEmpty { g.colorHex = Theme.colorHex(for: g.name) }
@@ -212,7 +257,7 @@ final class EditorModel: ObservableObject {
     func closeArt() {
         artTask?.cancel()
         loading = false
-        page = .form
+        if page == .photos || page == .steam { page = .art }
     }
 
     private func openPhotos() {
@@ -331,7 +376,7 @@ final class EditorModel: ObservableObject {
     }
 
     private func finishPick() {
-        page = .form
-        status = "Art chosen. Save to keep it."
+        page = .art
+        status = "Art chosen."
     }
 }

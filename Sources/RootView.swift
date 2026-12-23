@@ -157,7 +157,9 @@ struct HintBar: View {
 
     private var hints: [(String, String)] {
         switch app.tab {
-        case .home: return [("A", "Launch"), ("Y", "Edit"), ("X", "Library")]
+        case .home:
+            let base = [("A", "Launch"), ("Y", "Edit"), ("X", "Library")]
+            return app.settings.sortRecent ? base : base + [("LT RT", "Move")]
         case .library:
             return app.libraryMode == .catalog
                 ? [("A", "Add or remove"), ("X", "My games"), ("Y", "New game"), ("RT", "Search")]

@@ -37,7 +37,7 @@ struct HomeView: View {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 16 * u) {
-                        ForEach(Array(app.games.enumerated()), id: \.element.id) { i, game in
+                        ForEach(Array(app.homeGames.enumerated()), id: \.element.id) { i, game in
                             GameTile(game: game, selected: i == app.homeIndex, width: app.tileWidth * u)
                                 .id(i)
                                 .onTapGesture { app.homeIndex = i; app.launch(game) }

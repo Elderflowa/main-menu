@@ -59,7 +59,7 @@ struct Game: Identifiable, Codable, Hashable {
 struct AppSettings: Codable, Equatable {
     var accent: Int = 0
     var tileSize: Int = 1
-    var showStats: Bool = true
+    var sortRecent: Bool = false
     var haptics: Bool = true
     var startOnLast: Bool = false
     var sgdbKey: String = ""
@@ -71,7 +71,7 @@ struct AppSettings: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         accent = try c.decodeIfPresent(Int.self, forKey: .accent) ?? 0
         tileSize = try c.decodeIfPresent(Int.self, forKey: .tileSize) ?? 1
-        showStats = try c.decodeIfPresent(Bool.self, forKey: .showStats) ?? true
+        sortRecent = try c.decodeIfPresent(Bool.self, forKey: .sortRecent) ?? false
         haptics = try c.decodeIfPresent(Bool.self, forKey: .haptics) ?? true
         startOnLast = try c.decodeIfPresent(Bool.self, forKey: .startOnLast) ?? false
         sgdbKey = try c.decodeIfPresent(String.self, forKey: .sgdbKey) ?? ""

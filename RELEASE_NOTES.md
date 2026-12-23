@@ -1,6 +1,11 @@
-## Main Menu 1.4.1
+## Main Menu 1.5.0
 
 A controller-first game launcher for iPhone, built for landscape.
+
+### What's new in 1.5.0
+- **Shorter editor.** Y opens Change art, Rename, Launch settings and Remove. Changes to a saved game are kept when you back out.
+- **Sort by recently played**, a new setting that replaces "Show launch stats".
+- **Arrange your games.** With sorting off, LT and RT move the selected game on Home.
 
 ### What's new in 1.4.1
 - The top bar shows the controller's own name.

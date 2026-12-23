@@ -56,8 +56,8 @@ final class AppModel: ObservableObject {
         loadCatalog()
         Task { await fetchCatalogIcons() }
         if settings.startOnLast,
-           let i = games.indices.max(by: { (games[$0].lastPlayed ?? .distantPast) < (games[$1].lastPlayed ?? .distantPast) }),
-           games[i].lastPlayed != nil {
+           let i = homeGames.indices.max(by: { (homeGames[$0].lastPlayed ?? .distantPast) < (homeGames[$1].lastPlayed ?? .distantPast) }),
+           homeGames[i].lastPlayed != nil {
             homeIndex = i
         }
         pad = PadMonitor(
@@ -80,8 +80,28 @@ final class AppModel: ObservableObject {
     var accent: Color { Color(hex: Theme.accents[min(settings.accent, Theme.accents.count - 1)]) }
     var tileWidth: CGFloat { [100, 122, 144][min(settings.tileSize, 2)] }
 
+    /// The order shown on Home. `games` keeps the order the player arranged.
+    var homeGames: [Game] {
+        guard settings.sortRecent else { return games }
+        return games.enumerated().sorted { a, b in
+            let x = a.element.lastPlayed ?? .distantPast
+            let y = b.element.lastPlayed ?? .distantPast
+            return x == y ? a.offset < b.offset : x > y
+        }.map { $0.element }
+    }
+
     var selectedGame: Game? {
-        games.indices.contains(homeIndex) ? games[homeIndex] : nil
+        let list = homeGames
+        return list.indices.contains(homeIndex) ? list[homeIndex] : nil
+    }
+
+    private func moveSelected(_ d: Int) {
+        let other = homeIndex + d
+        guard !settings.sortRecent, games.indices.contains(homeIndex), games.indices.contains(other) else { return }
+        games.swapAt(homeIndex, other)
+        homeIndex = other
+        save()
+        tick()
     }
 
     var filteredCatalog: [CatalogEntry] {
@@ -197,7 +217,7 @@ final class AppModel: ObservableObject {
     var settingRows: [(title: String, value: String, symbol: String)] {
         [("Accent color", Theme.accentNames[settings.accent], "paintpalette.fill"),
          ("Tile size", ["Small", "Medium", "Large"][settings.tileSize], "square.grid.2x2.fill"),
-         ("Show launch stats", settings.showStats ? "On" : "Off", "clock.fill"),
+         ("Sort by recently played", settings.sortRecent ? "On" : "Off", "clock.fill"),
          ("Haptic ticks", settings.haptics ? "On" : "Off", "iphone.radiowaves.left.and.right"),
          ("Start on last played", settings.startOnLast ? "On" : "Off", "play.circle.fill"),
          ("Refresh scheme list", catalogStatus, "arrow.clockwise"),
@@ -234,8 +254,8 @@ final class AppModel: ObservableObject {
         case .b, .start:
             tab = .home
             return
-        case .rt:
-            if tab == .library { searchLibrary() }
+        case .rt where tab == .library:
+            searchLibrary()
             return
         default: break
         }
@@ -267,6 +287,8 @@ final class AppModel: ObservableObject {
             if let g = selectedGame { edit(g) }
         case .x:
             tab = .library
+        case .lt: moveSelected(-1)
+        case .rt: moveSelected(1)
         default: break
         }
     }
@@ -321,7 +343,9 @@ final class AppModel: ObservableObject {
         switch settingsIndex {
         case 0: settings.accent = (settings.accent + d + Theme.accents.count) % Theme.accents.count
         case 1: settings.tileSize = (settings.tileSize + d + 3) % 3
-        case 2: settings.showStats.toggle()
+        case 2:
+            settings.sortRecent.toggle()
+            homeIndex = 0
         case 3: settings.haptics.toggle()
         case 4: settings.startOnLast.toggle()
         case 5: Task { await refreshCatalog() }
@@ -374,7 +398,7 @@ final class AppModel: ObservableObject {
             var game = game
             if game.artURL != nil { game.artManual = true }
             games.append(game)
-            homeIndex = games.count - 1
+            homeIndex = homeGames.firstIndex { $0.id == game.id } ?? 0
         } else if let i = games.firstIndex(where: { $0.id == game.id }) {
             var g = game
             let old = games[i]
@@ -477,6 +501,7 @@ final class AppModel: ObservableObject {
                     games[i].lastPlayed = Date()
                     games[i].launches += 1
                     save()
+                    if settings.sortRecent { homeIndex = 0 }
                 }
             } else {
                 showToast(Toast(title: "Couldn't open \(game.name)",

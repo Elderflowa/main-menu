@@ -12,12 +12,16 @@ struct GameEditor: View {
         ZStack {
             Theme.bg.ignoresSafeArea()
             VStack(spacing: 6 * u) {
-                HStack {
+                HStack(spacing: 10 * u) {
+                    Button { model.back() } label: {
+                        Image(systemName: "chevron.left").font(.system(size: 15 * u, weight: .semibold))
+                    }
+                    .buttonStyle(.plain)
                     Text(title).font(.system(size: 17 * u, weight: .medium))
                     Spacer()
                 }
                 .frame(height: 30 * u)
-                if model.page == .form {
+                if model.isList {
                     form
                 } else {
                     ArtGrid(model: model)
@@ -31,7 +35,9 @@ struct GameEditor: View {
 
     private var title: String {
         switch model.page {
-        case .form: return model.isNew ? "New game" : "Edit game"
+        case .menu: return model.isNew ? "New game" : model.draft.name
+        case .art: return "Change art"
+        case .launch: return "Launch settings"
         case .photos: return "Choose a photo"
         case .steam: return "Choose art from SteamGridDB"
         }
@@ -50,6 +56,7 @@ struct GameEditor: View {
                     }
                     .padding(2 * u)
                 }
+                .id(model.page)
                 .onChange(of: model.index) { _, new in
                     if model.rows.indices.contains(new) {
                         proxy.scrollTo(model.rows[new], anchor: .center)
@@ -117,10 +124,13 @@ struct GameEditor: View {
         HStack(spacing: 16 * u) {
             Spacer()
             switch model.page {
-            case .form:
+            case .menu:
+                HintItem(badge: "A", text: "Select")
+                HintItem(badge: "B", text: model.isNew ? "Cancel" : "Done")
+            case .art, .launch:
                 HintItem(badge: "A", text: "Select")
                 HintItem(badge: "☰", text: "Save")
-                HintItem(badge: "B", text: "Cancel")
+                HintItem(badge: "B", text: "Back")
             case .photos:
                 HintItem(badge: "A", text: "Use photo")
                 HintItem(badge: "B", text: "Back")
