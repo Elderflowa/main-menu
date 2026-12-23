@@ -67,12 +67,6 @@ Workflow: `.github/workflows/build.yml` on `macos-15`.
   `gh api repos/Elderflowa/main-menu/actions/workflows/build.yml/dispatches -f ref=main -f 'inputs[release_version]=X.Y.Z'`
 - Before each release: update the top heading and "What's new" section in `RELEASE_NOTES.md`.
 
-## Companion repo: birds-eye
-
-`Elderflowa/birds-eye` scans all public repos of the owner for releases containing an `.ipa` and generates `source.json` (AltStore/Feather source format), refreshed every 30 minutes by cron, by `repository_dispatch`, or manually:
-`gh api repos/Elderflowa/birds-eye/actions/workflows/update.yml/dispatches -f ref=main`
-Source URL for Feather: `https://raw.githubusercontent.com/Elderflowa/birds-eye/main/source.json`. It ignores the rolling `latest` prerelease when a versioned release exists. Feather needs every JSON field present, so the script always emits fallbacks.
-
 ## Data sources and credits
 
 - URL scheme dataset: Semmelstulle/ios-uri-schemes `game_list.json` (CC BY 4.0). Credit is in `NOTICE.md` and in Settings.
@@ -83,12 +77,11 @@ Source URL for Feather: `https://raw.githubusercontent.com/Elderflowa/birds-eye/
 
 Done: Home/Library/Settings, touch support with long-press menu, App Store search, SteamGridDB art and picker (manual picks are flagged `artManual` and never overwritten by automatic fetches), external display and dimming, Shortcut guide, scheme finder, My games tab identity fix.
 
-Latest change (v1.3.1, committed): Home tiles no longer slide under the sidebar (removed `scrollClipDisabled`, adjusted padding) and the small caption under the game title is removed. **Check that the commit "Home: stop tiles overlapping sidebar, drop caption under title" is on `origin/main`, that CI passed, and that v1.3.1 was released** (dispatch the workflow with `release_version=1.3.1`, then refresh birds-eye). If the selected tile still overlaps the sidebar or looks clipped, adjust the horizontal padding in `HomeView`.
+Latest change (v1.3.1, committed): Home tiles no longer slide under the sidebar (removed `scrollClipDisabled`, adjusted padding) and the small caption under the game title is removed. **Check that the commit "Home: stop tiles overlapping sidebar, drop caption under title" is on `origin/main`, that CI passed, and that v1.3.1 was released** (dispatch the workflow with `release_version=1.3.1`). If the selected tile still overlaps the sidebar or looks clipped, adjust the horizontal padding in `HomeView`.
 
 ## Open items
 
 1. Release v1.3.1 if not yet done (see above).
 2. Hollow Knight and Balatro direct launch via patched Info.plist (user needs a computer).
 3. Unverified on device: shared-Shortcut launch, external display, SteamGridDB fetching, the App Store search status text (shown next to the chips in Library, Catalog tab).
-4. Traveler's Guide (another repo) always shows version 1.0 in birds-eye because its Info.plist version never changes. Option: use the release tag as the version.
-5. Optional: generate a signed `.shortcut` file in CI for one-tap install.
+4. Optional: generate a signed `.shortcut` file in CI for one-tap install.

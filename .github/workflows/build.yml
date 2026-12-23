@@ -21,7 +21,6 @@ jobs:
     runs-on: macos-15
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      BIRDS_EYE_TOKEN: ${{ secrets.BIRDS_EYE_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -83,9 +82,3 @@ jobs:
           gh release view latest >/dev/null 2>&1 || gh release create latest --prerelease --title "Latest build" --notes "Unsigned IPA from the newest commit, sign it with Feather."
           gh release edit latest --prerelease
           gh release upload latest MainMenu.ipa --clobber
-
-      - name: Tell Birds Eye there is a new build
-        if: github.event_name != 'pull_request' && env.BIRDS_EYE_TOKEN != ''
-        run: gh workflow run update.yml -R Elderflowa/birds-eye
-        env:
-          GH_TOKEN: ${{ secrets.BIRDS_EYE_TOKEN }}

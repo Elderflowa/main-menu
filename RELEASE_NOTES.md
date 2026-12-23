@@ -31,7 +31,7 @@ A controller-first game launcher for iPhone, built for landscape.
 - **Search the whole App Store** from the Library to add any game, not only the ones in the URL scheme list.
 - **External display.** Plug the phone into a monitor (USB-C or AirPlay) and Main Menu fills the screen. The phone drops to a black, minimum-brightness standby and stays awake. Tap it to wake for 20 seconds, or turn this off in Settings.
 - **One shared Shortcut** for games without a URL scheme, instead of one Shortcut per game.
-- Each build now has its own version number, so Feather and Birds Eye show updates.
+- Each build now has its own version number, so Feather shows updates.
 
 ### Setting up the shared Shortcut (once)
 1. Open Shortcuts and create a new shortcut named exactly `Main Menu Launch`.
@@ -41,7 +41,7 @@ A controller-first game launcher for iPhone, built for landscape.
 Games with a URL scheme, such as Genshin Impact, launch directly and don't need the Shortcut.
 
 ### Install
-This is an unsigned IPA. Import it into Feather and sign it, or add the Birds Eye source to get it with updates. The bundle ID is `dev.elder.mainmenu`, so it installs next to older builds that used a different ID.
+This is an unsigned IPA. Import it into Feather and sign it. The bundle ID is `dev.elder.mainmenu`, so it installs next to older builds that used a different ID.
 
 ### Controls
 D-pad or left stick to move, A to launch or select, X and Y for the extra actions shown in the bottom bar, B or Menu to go home, LB and RB to switch tabs.
